@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MS² Coaching Centre</title>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #0d1b2a; color: white; display: flex; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+        .app-container { width: 100%; max-width: 450px; padding: 20px; display: flex; flex-direction: column; align-items: center; position: relative; min-height: 100vh; }
+        #offline-banner { position: fixed; top: 0; left: 0; width: 100%; background: #ff4444; text-align: center; font-size: 13px; padding: 5px; display: none; z-index: 10000; font-weight: bold; }
+        .welcome-user { width: 100%; text-align: left; font-size: 22px; color: #f8b500; margin-bottom: 15px; font-weight: bold; }
+        .logo-section { text-align: center; margin-bottom: 30px; }
+        .logo-main { font-size: 70px; font-weight: bold; background: linear-gradient(to bottom, #fceabb, #f8b500); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; }
+        .logo-sub { color: #d4af37; font-size: 20px; font-family: 'Times New Roman', serif; }
+        .screen { display: none; width: 100%; flex-direction: column; }
+        .active-screen { display: flex; }
+        .menu-btn { background: #5d9cec; color: white; padding: 18px; margin: 10px 0; border-radius: 20px; border: none; font-size: 19px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .admin-special-btn { background: linear-gradient(45deg, #f8b500, #d4af37); color: #000; font-weight: bold; border: 2px solid #fff; margin-top: 15px; }
+        .input-box { width: 100%; padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid #3e4c59; background: #1e2d3d; color: white; font-size: 16px; }
+        .back-btn { background: none; border: 1px solid #5d9cec; color: #5d9cec; padding: 8px 15px; border-radius: 10px; cursor: pointer; margin-bottom: 20px; align-self: flex-start; }
+        .overlay { background: rgba(0,0,0,0.95); position: fixed; top:0; left:0; width:100%; height:100%; z-index: 2000; display:none; justify-content: center; align-items: center; padding: 20px; }
+        .notif-card { background: #1a2a3a; padding: 15px; border-radius: 12px; margin-bottom: 10px; border-left: 5px solid #f8b500; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <div id="offline-banner">No Internet Connection !</div>
+
+    <div id="admin-popup" class="overlay">
+        <div style="background: #1a2a3a; width: 100%; max-width: 400px; padding: 25px; border-radius: 20px; border: 1px solid #f8b500;">
+            <h3 style="color:#f8b500; margin-bottom:15px;">👑 Admin Post</h3>
+            <textarea id="notif-input" class="input-box" rows="4" placeholder="Write message..."></textarea>
+            <select id="notif-target" class="input-box">
+                <option value="9th">Class 9th</option><option value="10th">Class 10th</option>
+                <option value="11th">Class 11th</option><option value="12th">Class 12th</option>
+            </select>
+            <div style="display:flex; gap:10px;">
+                <button class="menu-btn" onclick="publishNotif()" style="background:#2ecc71; flex:2;">Send Now</button>
+                <button class="menu-btn" onclick="toggleAdminPopup(false)" style="background:#e74c3c; flex:1;">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="logo-section">
+            <div class="logo-main">MS²</div>
+            <div class="logo-sub">Coaching Centre</div>
+        </div>
+
+        <div id="login-screen" class="screen active-screen">
+            <h2 id="lang-loginTitle" style="text-align:center; margin-bottom:20px;">Student Login</h2>
+            <input type="text" id="login-name" class="input-box" placeholder="Enter Name or Admin ID">
+            <select id="login-class" class="input-box">
+                <option value="" id="lang-selClass">Select Your Class</option>
+                <option value="9th">9th</option><option value="10th">10th</option>
+                <option value="11th">11th</option><option value="12th">12th</option>
+            </select>
+            <button class="menu-btn" onclick="handleLogin()" style="background:#f8b500; color:#000;" id="lang-loginBtn">Login</button>
+        </div>
+
+        <div id="home-screen" class="screen">
+            <div id="welcome-text" class="welcome-user">Hi, Guest</div>
+            <button class="menu-btn" onclick="showScreen('class-screen')" id="lang-navNotif">🔔 Notifications</button>
+            <div style="display:flex; gap:10px; width:100%;">
+                <button class="menu-btn" onclick="showScreen('profile-screen')" id="lang-navProf">👤 Profile</button>
+                <button class="menu-btn" onclick="showScreen('settings-screen')" id="lang-navSett">⚙️ Settings</button>
+            </div>
+            <button id="main-admin-btn" class="menu-btn admin-special-btn" onclick="toggleAdminPopup(true)" style="display:none;">
+                👑 Publish Notification (Admin)
+            </button>
+        </div>
+
+        <div id="class-screen" class="screen">
+            <button class="back-btn" onclick="showScreen('home-screen')">← Back</button>
+            <button class="menu-btn" onclick="viewNotifs('9th')" style="background:#f39c12">Class 9th</button>
+            <button class="menu-btn" onclick="viewNotifs('10th')" style="background:#3498db">Class 10th</button>
+            <button class="menu-btn" onclick="viewNotifs('11th')" style="background:#2ecc71">Class 11th</button>
+            <button class="menu-btn" onclick="viewNotifs('12th')" style="background:#9b59b6">Class 12th</button>
+        </div>
+
+        <div id="list-screen" class="screen">
+            <button class="back-btn" onclick="showScreen('class-screen')">← Back</button>
+            <h2 id="class-title" style="text-align:center;"></h2>
+            <div id="notif-container"></div>
+        </div>
+
+        <div id="profile-screen" class="screen">
+            <button class="back-btn" onclick="showScreen('home-screen')">← Back</button>
+            <h2 id="lang-profTitle">Profile</h2>
+            <input type="text" id="prof-name" class="input-box">
+            <select id="prof-class" class="input-box">
+                <option value="9th">9th</option><option value="10th">10th</option>
+                <option value="11th">11th</option><option value="12th">12th</option>
+            </select>
+            <button class="menu-btn" onclick="saveProfile()" id="lang-saveBtn">Update Details</button>
+        </div>
+
+        <div id="settings-screen" class="screen">
+            <button class="back-btn" onclick="showScreen('home-screen')">← Back</button>
+            <h2 id="lang-settTitle">Settings</h2>
+            <label id="lang-choose">Choose Language:</label>
+            <select id="lang-selector" class="input-box" onchange="changeLanguage(this.value)">
+                <option value="en">English</option><option value="hi">Hindi (हिंदी)</option>
+            </select>
+            <button class="menu-btn" style="background:#e74c3c; margin-top:30px;" onclick="hardDelete()" id="lang-delBtn">Delete Account</button>
+        </div>
+    </div>
+
+    <script>
+        // --- YOUR FIREBASE CONFIG APPLIED HERE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyARd2z4e3Ed7zuzSmX5Cn1TD8ncagUpA2k",
+            authDomain: "ms2-coaching-centre-dd43e.firebaseapp.com",
+            databaseURL: "https://ms2-coaching-centre-dd43e-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "ms2-coaching-centre-dd43e",
+            storageBucket: "ms2-coaching-centre-dd43e.firebasestorage.app",
+            messagingSenderId: "352938262938",
+            appId: "1:352938262938:web:b3efa9469fc253b48a7a23"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentUser = null;
+        let currentLang = 'en';
+        const translations = {
+            en: { loginTitle: "Student Login", selClass: "Select Class", loginBtn: "Login", navNotif: "🔔 Notifications", navProf: "👤 Profile", navSett: "⚙️ Settings", profTitle: "Profile", saveBtn: "Update Details", settTitle: "Settings", choose: "Choose Language:", delBtn: "Delete Account", delConfirm: "Are you sure?", delSuccess: "Account Deleted!" },
+            hi: { loginTitle: "छात्र लॉगिन", selClass: "कक्षा चुनें", loginBtn: "लॉगिन करें", navNotif: "🔔 सूचनाएं", navProf: "👤 प्रोफाइल", navSett: "सेटिंग्स", profTitle: "प्रोफाइल", saveBtn: "अपडेट करें", settTitle: "सेटिंग्स", choose: "भाषा चुनें:", delBtn: "अकाउंट डिलीट करें", delConfirm: "क्या आप पक्का डिलीट करना चाहते हैं?", delSuccess: "अकाउंट हटा दिया गया!" }
+        };
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+            document.getElementById(id).classList.add('active-screen');
+            window.scrollTo(0,0);
+        }
+
+        function handleLogin() {
+            const name = document.getElementById('login-name').value.trim();
+            const cls = document.getElementById('login-class').value;
+            if(!name) return alert("Enter Name");
+            currentUser = { name, class: cls, isAdmin: name === 'Admin@MS².Com' };
+            localStorage.setItem('ms2_session', JSON.stringify(currentUser));
+            updateUI();
+            showScreen('home-screen');
+        }
+
+        function updateUI() {
+            if(!currentUser) return;
+            document.getElementById('welcome-text').innerText = (currentLang==='hi'?"नमस्ते, ":"Hi, ")+currentUser.name;
+            document.getElementById('main-admin-btn').style.display = currentUser.isAdmin ? 'flex' : 'none';
+            document.getElementById('prof-name').value = currentUser.name;
+            document.getElementById('prof-class').value = currentUser.class || "9th";
+        }
+
+        function hardDelete() {
+            if(confirm(translations[currentLang].delConfirm)) {
+                localStorage.clear();
+                currentUser = null;
+                document.getElementById('login-name').value = "";
+                showScreen('login-screen');
+                alert(translations[currentLang].delSuccess);
+                setTimeout(() => { window.location.reload(); }, 300);
+            }
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            const t = translations[lang];
+            document.querySelectorAll('[id^="lang-"]').forEach(el => {
+                const key = el.id.replace('lang-', '');
+                if(t[key]) el.innerText = t[key];
+            });
+            if(currentUser) updateUI();
+        }
+
+        function toggleAdminPopup(show) { document.getElementById('admin-popup').style.display = show ? 'flex' : 'none'; }
+
+        function publishNotif() {
+            const text = document.getElementById('notif-input').value;
+            const target = document.getElementById('notif-target').value;
+            if(!text) return alert("Message cannot be empty!");
+            
+            db.ref('notifications/' + target).push({
+                text, 
+                date: new Date().toLocaleDateString(), 
+                time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+            }).then(() => {
+                alert("Published Successfully!");
+                document.getElementById('notif-input').value = "";
+                toggleAdminPopup(false);
+            }).catch(e => alert("Error: " + e.message));
+        }
+
+        function viewNotifs(cls) {
+            document.getElementById('class-title').innerText = "Class " + cls;
+            const container = document.getElementById('notif-container');
+            container.innerHTML = "<p style='text-align:center;'>Loading...</p>";
+            
+            db.ref('notifications/' + cls).on('value', snap => {
+                container.innerHTML = "";
+                const data = snap.val();
+                if(!data) return container.innerHTML = "<p style='text-align:center; padding:20px;'>No messages found for this class.</p>";
+                Object.keys(data).reverse().forEach(k => {
+                    const n = data[k];
+                    let del = currentUser.isAdmin ? `<button onclick="deleteMsg('${cls}','${k}')" style="color:#ff4444; background:none; border:none; margin-top:10px; cursor:pointer; font-size:12px;">🗑 Delete Message</button>` : "";
+                    container.innerHTML += `<div class="notif-card"><small style='color:#f8b500;'>${n.date} | ${n.time}</small><p style='margin-top:5px; line-height:1.4;'>${n.text}</p>${del}</div>`;
+                });
+            });
+            showScreen('list-screen');
+        }
+
+        function deleteMsg(cls, id) {
+            if(confirm("Delete this notification?")) {
+                db.ref('notifications/' + cls + '/' + id).remove();
+            }
+        }
+
+        function saveProfile() {
+            currentUser.name = document.getElementById('prof-name').value;
+            currentUser.class = document.getElementById('prof-class').value;
+            localStorage.setItem('ms2_session', JSON.stringify(currentUser));
+            updateUI();
+            alert("Updated!");
+        }
+
+        const saved = localStorage.getItem('ms2_session');
+        if(saved) {
+            currentUser = JSON.parse(saved);
+            updateUI();
+            showScreen('home-screen');
+        }
+
+        window.addEventListener('online', () => document.getElementById('offline-banner').style.display='none');
+        window.addEventListener('offline', () => document.getElementById('offline-banner').style.display='block');
+    </script>
+</body>
+</html>
